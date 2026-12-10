@@ -5,7 +5,7 @@
 1. Clone o repositório:
 
     ```bash
-    git clone -b laravel-13-php-8.5 github.com/davidmarquescoder/lara-docker-setup.git
+    git clone -b laravel-13-php-8.5 https://github.com/davidmarquescoder/lara-docker-setup.git
     ```
 
 2. Entre no diretório do projeto:
