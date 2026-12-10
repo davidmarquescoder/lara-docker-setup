@@ -128,6 +128,10 @@
 
 14. Habilite o suporte a credenciais no arquivo `config/cors.php`:
 
+    ```bash
+    php artisan config:publish
+    ```
+
     ```php
     'supports_credentials' => true,
     ```
