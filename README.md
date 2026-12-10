@@ -50,7 +50,7 @@
     php artisan key:generate
     ```
 
-9. Execute as migrações do banco, inicialize API e crie o storage link:
+9. Execute as migrações do banco, inicialize API, inicialize o reverb e crie o storage link:
 
     ```bash
     php artisan migrate
@@ -58,6 +58,10 @@
 
     ```bash
     php artisan install:api
+    ```
+
+    ```bash
+    php artisan install:broadcasting
     ```
 
     ```bash
