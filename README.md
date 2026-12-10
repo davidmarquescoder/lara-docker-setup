@@ -1,91 +1,159 @@
+# Configurações
 
-# Setup Docker Para Projetos Laravel (8, 9, 10 ou 11)
+## Instalação e Configuração
 
-### Instruções
-Clone Repositório
-```sh
-git clone git@github.com:davidmarquescoder/lara-docker-setup.git
-```
+1. Clone o repositório:
 
-Clone os Arquivos do Laravel
-```sh
-git clone https://github.com/laravel/laravel.git app-laravel
-```
+    ```bash
+    git clone git@github.com:davidmarquescoder/eduka-back.git
+    ```
 
+2. Entre no diretório do projeto:
 
-Copie os arquivos docker-compose.yml, Dockerfile e o diretório docker/ para o seu projeto
-```sh
-cp -rf lara-docker-setup/* app-laravel/
-```
-```sh
-cd app-laravel/
-```
+    ```bash
+    cd project
+    ```
 
+3. Copie o arquivo de exemplo de configuração:
 
-Crie o Arquivo .env
-```sh
-cp .env.example .env
-```
+    ```bash
+    cp .env.example .env
+    ```
 
+4. Configure as variáveis de ambiente no arquivo `.env`:
 
-Atualize as variáveis de ambiente do arquivo .env
-```dosini
-APP_NAME="App Laravel"
-APP_URL=http://localhost:8989
+    ```env
+    DB_PASSWORD=root
+    ```
 
-DB_CONNECTION=mysql
-DB_HOST=db
-DB_PORT=3306
-DB_DATABASE=laravel
-DB_USERNAME=root
-DB_PASSWORD=root
+5. Inicie os containers Docker:
 
-CACHE_DRIVER=redis
-QUEUE_CONNECTION=redis
-SESSION_DRIVER=redis
+    ```bash
+    docker compose up -d
+    ```
 
-REDIS_HOST=redis
-REDIS_PASSWORD=null
-REDIS_PORT=6379
-```
+6. Acesse o container da aplicação:
 
+    ```bash
+    docker compose exec app bash
+    ```
 
-Suba os containers do projeto
-```sh
-docker compose up -d
-```
+7. Instale as dependências do Composer:
 
+    ```bash
+    composer install
+    ```
 
-Acessar o container
-```sh
-docker compose exec app bash
-```
+8. Gere a chave da aplicação:
 
+    ```bash
+    php artisan key:generate
+    ```
 
-Instalar as dependências do projeto
-```sh
-composer install
-```
+9. Execute as migrações do banco, inicialize API e crie o storage link:
 
+    ```bash
+    php artisan migrate
+    ```
 
-Gerar a key do projeto Laravel
-```sh
-php artisan key:generate
-```
+    ```bash
+    php artisan install:api
+    ```
 
+    ```bash
+    php artisan storage:link
+    ```
 
-Caso seja da sua vontade criar seu próprio repositório git a partir desse setup, rode os comandos:
+10. Configure o CaptainHook no container:
 
-`Deletando configuração do repositório git clonado`
-```sh
-rm -rf .git
-```
+    ```bash
+    docker compose exec app bash
+    ```
 
-`Inicializando novo repositório local`
-```sh
-git init
-```
+    ```bash
+    vendor/bin/captainhook install --run-mode=docker --run-exec="docker exec -i medsync-app"
+    ```
 
+    Durante a instalação, responda às perguntas conforme indicado:
 
-Acessar o projeto
-[http://localhost:8989](http://localhost:8989)
+    - **Install commit-msg hook?** → `Y`
+    - **Install pre-push hook?** → `Y`
+    - **Install pre-commit hook?** → `Y`
+    - **Install prepare-commit-msg hook?** → `Y`
+    - **Install post-commit hook?** → `n`
+    - **Install post-merge hook?** → `n`
+    - **Install post-checkout hook?** → `n`
+    - **Install post-rewrite hook?** → `n`
+
+## Configuração de Autenticação
+
+> **💡 Autenticação Pronta!**  
+> Este setup inclui um comando personalizado que gera toda a estrutura de autenticação. Se você deseja utilizar nosso modelo de autenticação com Laravel Sanctum e Sessão, siga as instruções abaixo. Caso prefira implementar sua própria solução de autenticação, sinta-se à vontade para pular esta seção.
+
+11. Gere a estrutura de autenticação:
+
+    ```bash
+    php artisan make:auth
+    ```
+
+    Este comando criará toda a estrutura necessária para autenticação. Após executá-lo, você precisará realizar as seguintes configurações:
+
+### Configuração do Laravel Sanctum
+
+12. Configure os domínios stateful no arquivo `config/sanctum.php`:
+
+    Localize a chave `stateful` e substitua por:
+
+    ```php
+    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
+        '%s%s%s',
+        'localhost,localhost:5000,127.0.0.1,127.0.0.1:5000,::1',
+        Sanctum::currentApplicationUrlWithPort(),
+        env('FRONTEND_URL') ? ','.parse_url(env('FRONTEND_URL'), PHP_URL_HOST) : ''
+    ))),
+    ```
+
+13. Adicione as variáveis de ambiente no arquivo `.env`:
+
+    ```env
+    SANCTUM_STATEFUL_DOMAINS=localhost:5000,127.0.0.1:5000
+    FRONTEND_URL=http://localhost:5000
+    ```
+
+### Configuração do CORS
+
+14. Habilite o suporte a credenciais no arquivo `config/cors.php`:
+
+    ```php
+    'supports_credentials' => true,
+    ```
+
+### Configuração de Middlewares e Exceções
+
+15. Configure os middlewares no arquivo `bootstrap/app.php`:
+
+    No método `withMiddleware`, adicione:
+
+    ```php
+    $middleware->statefulApi();
+    $middleware->redirectGuestsTo(fn (Request $request) => route('api.auth.store'));
+    ```
+
+16. Configure o tratamento de exceções de autenticação no arquivo `bootstrap/app.php`:
+
+    No método `withExceptions`, adicione:
+
+    ```php
+    $exceptions->render(function (AuthenticationException $e, Request $request) {
+        if ($request->is('api/*')) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], Response::HTTP_UNAUTHORIZED);
+        }
+    });
+    ```
+
+    > **Nota:** Não esqueça de importar as classes necessárias no topo do arquivo:
+    > - `use Illuminate\Http\Request;`
+    > - `use Illuminate\Auth\AuthenticationException;`
+    > - `use Symfony\Component\HttpFoundation\Response;`

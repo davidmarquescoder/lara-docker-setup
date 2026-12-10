@@ -1,8 +1,6 @@
-version: "3.7"
-
 services:
-    # image project
     app:
+        container_name: laravel-app
         build:
             context: .
             dockerfile: Dockerfile
@@ -13,23 +11,23 @@ services:
         depends_on:
             - redis
         networks:
-            - laravel
+            - public_network
 
-    # nginx
     nginx:
+        container_name: laravel-nginx
         image: nginx:alpine
         restart: unless-stopped
         ports:
-            - "8989:80"
+            - "8000:80"
         volumes:
             - ./:/var/www
             - ./docker/nginx/:/etc/nginx/conf.d/
         networks:
-            - laravel
+            - public_network
 
-    # db mysql
     db:
-        image: mysql:5.7.22
+        container_name: laravel-db
+        image: mysql:8.3
         restart: unless-stopped
         environment:
             MYSQL_DATABASE: ${DB_DATABASE:-laravel}
@@ -41,27 +39,77 @@ services:
         ports:
             - "3388:3306"
         networks:
-            - laravel
+            - public_network
 
-    # PHPMyAdmin
+    queue:
+        container_name: laravel-queue
+        build:
+            context: .
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        working_dir: /var/www/
+        command: php artisan queue:listen --timeout=360
+        volumes:
+            - ./:/var/www
+        depends_on:
+            - app
+        networks:
+            - public_network
+
+    reverb:
+        container_name: laravel-reverb
+        build:
+            context: .
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        working_dir: /var/www/
+        command: php artisan reverb:start
+        ports:
+            - "8080:8080"
+        volumes:
+            - ./:/var/www
+        depends_on:
+            - app
+        networks:
+            - public_network
+
+    scheduler:
+        container_name: laravel-scheduler
+        build:
+            context: .
+            dockerfile: Dockerfile
+        restart: unless-stopped
+        working_dir: /var/www/
+        command: php artisan schedule:work
+        volumes:
+            - ./:/var/www
+        depends_on:
+            - app
+        networks:
+            - public_network
+
     phpmyadmin:
+        container_name: laravel-myadmin
         image: phpmyadmin/phpmyadmin
         restart: unless-stopped
         ports:
-            - "8080:80"
+            - "6060:80"
         environment:
             PMA_HOST: db
             PMA_PORT: 3306
             MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-userpass}
         networks:
-            - laravel
+            - public_network
 
-    # redis
     redis:
+        container_name: laravel-redis
         image: redis:latest
+        restart: unless-stopped
         networks:
-            - laravel
+            - public_network
 
 networks:
-    laravel:
+    public_network:
+        driver: bridge
+    private_network:
         driver: bridge
